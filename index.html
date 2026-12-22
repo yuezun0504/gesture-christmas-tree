@@ -599,6 +599,7 @@
           🖼️ 上传照片
           <input id="photo-input" type="file" accept="image/*" multiple hidden />
         </label>
+        <button class="lux-btn" id="clear-photos-btn" title="清空所有已上传的照片" style="opacity: 0.62;">🗑️ 清空照片</button>
         <button class="lux-btn" id="theme-btn" title="快捷键 C">🎨 一键换色</button>
         <button class="lux-btn" id="camera-btn">📷 开启手势</button>
         <button class="lux-btn" id="music-btn">🎵 音乐: 关</button>
@@ -622,6 +623,7 @@
         <button class="lux-btn" data-mode="SCATTER">🖐️ 星云墙 (2)</button>
         <button class="lux-btn" data-mode="FOCUS">🤏 聚焦照片 (3)</button>
         <button class="lux-btn" id="next-photo-btn">⏭ 下一张 (Space)</button>
+        <button class="lux-btn" id="delete-photo-btn" style="display: none;">🗑️ 删这张</button>
       </div>
     </div>
 
@@ -810,6 +812,7 @@
     const loaderEl = document.getElementById('loader');
     const uiLayer = document.getElementById('ui-layer');
     const photoInput = document.getElementById('photo-input');
+    const clearPhotosBtn = document.getElementById('clear-photos-btn');
     const photoCountEl = document.getElementById('photo-count');
     const photoCaptionEl = document.getElementById('photo-caption');
     const themeBtn = document.getElementById('theme-btn');
@@ -818,6 +821,7 @@
     const cameraBtn = document.getElementById('camera-btn');
     const musicBtn = document.getElementById('music-btn');
     const nextPhotoBtn = document.getElementById('next-photo-btn');
+    const deletePhotoBtn = document.getElementById('delete-photo-btn');
     const modeBtns = document.querySelectorAll('[data-mode]');
     const statusDot = document.getElementById('status-dot');
     const statusText = document.getElementById('status-text');
@@ -1435,9 +1439,78 @@
 
     function updatePhotoCounter() {
       const customCount = photoParticles.filter((p) => p.isCustomPhoto).length;
+      STATE.hasCustomPhotos = customCount > 0;
       photoCountEl.textContent = customCount > 0
         ? `已挂 ${customCount} 张照片`
         : `${photoParticles.length} 张默认贺卡`;
+      clearPhotosBtn.style.opacity = customCount > 0 ? '1' : '0.62';
+      clearPhotosBtn.textContent = customCount > 0
+        ? `🗑️ 清空照片 (${customCount})`
+        : '🗑️ 清空照片';
+    }
+
+    function disposePhotoItem(item) {
+      mainGroup.remove(item.mesh);
+      item.mesh.traverse((child) => {
+        if (child.isMesh) {
+          child.geometry?.dispose();
+          if (child.material && child.material !== MATERIALS.goldFrame && child.material !== MATERIALS.polaroidMat) {
+            child.material.map?.dispose();
+            child.material.dispose();
+          }
+        }
+      });
+
+      const pIdx = particles.indexOf(item);
+      if (pIdx !== -1) particles.splice(pIdx, 1);
+
+      const phIdx = photoParticles.indexOf(item);
+      if (phIdx !== -1) photoParticles.splice(phIdx, 1);
+
+      for (let i = clickablePhotoMeshes.length - 1; i >= 0; i--) {
+        if (clickablePhotoMeshes[i].userData?.particleItem === item) {
+          clickablePhotoMeshes.splice(i, 1);
+        }
+      }
+    }
+
+    function deleteFocusedPhoto() {
+      const target = STATE.focusedPhoto;
+      if (!target || !target.isCustomPhoto) {
+        showToast('默认贺卡无需删除，仅可删除自己上传的照片');
+        return;
+      }
+      const deletedName = target.caption;
+      disposePhotoItem(target);
+      STATE.focusedPhoto = null;
+      updatePhotoCounter();
+
+      const remainingCustom = photoParticles.filter((p) => p.isCustomPhoto);
+      if (remainingCustom.length > 0) {
+        STATE.photoCycleIndex = STATE.photoCycleIndex % remainingCustom.length;
+        setMode('FOCUS', remainingCustom[STATE.photoCycleIndex]);
+      } else {
+        STATE.photoCycleIndex = 0;
+        setMode('TREE');
+      }
+      showToast(`🗑️ 已删除照片「${deletedName}」`);
+    }
+
+    function clearCustomPhotos() {
+      const customItems = photoParticles.filter((p) => p.isCustomPhoto);
+      if (customItems.length === 0) {
+        showToast('当前还没有上传自定义照片哦');
+        return;
+      }
+      const count = customItems.length;
+      const focusedWasCustom = STATE.focusedPhoto?.isCustomPhoto;
+      customItems.forEach((item) => disposePhotoItem(item));
+      STATE.photoCycleIndex = 0;
+      updatePhotoCounter();
+      if (focusedWasCustom || STATE.mode === 'FOCUS') {
+        setMode('TREE');
+      }
+      showToast(`🗑️ 已清空 ${count} 张上传的照片，恢复默认贺卡`);
     }
 
     function buildDefaultCards() {
@@ -1482,6 +1555,10 @@
         STATE.focusedPhoto = null;
         photoCaptionEl.classList.remove('visible');
       }
+
+      // Show single-delete button whenever focusing a user-uploaded custom photo
+      const canDeleteFocused = nextMode === 'FOCUS' && Boolean(STATE.focusedPhoto?.isCustomPhoto);
+      deletePhotoBtn.style.display = canDeleteFocused ? 'inline-flex' : 'none';
 
       modeBtns.forEach((btn) => {
         btn.classList.toggle('active', btn.dataset.mode === nextMode);
@@ -1831,6 +1908,9 @@
     container.addEventListener('wheel', (e) => {
       STATE.cameraZ = THREE.MathUtils.clamp(STATE.cameraZ + e.deltaY * 0.02, 26, 68);
     }, { passive: true });
+
+    clearPhotosBtn.addEventListener('click', clearCustomPhotos);
+    deletePhotoBtn.addEventListener('click', deleteFocusedPhoto);
 
     cameraBtn.addEventListener('click', toggleCameraGesture);
 
