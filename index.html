@@ -7,7 +7,8 @@
   <title>Grand Luxury Gesture Christmas Tree · 手势互动 3D 圣诞树</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Noto+Serif+SC:wght@400;600&display=swap" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/@fontsource/great-vibes@5.3.1/index.css" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Great+Vibes&family=Noto+Serif+SC:wght@400;600&display=swap" rel="stylesheet" />
 
   <style>
     :root {
@@ -100,45 +101,91 @@
       inset: 0;
       z-index: 10;
       pointer-events: none;
+    }
+
+    .gesture-guide,
+    .top-actions,
+    .bottom-bar,
+    .webcam-pip {
       transition: opacity 0.45s ease;
     }
 
-    .ui-layer.ui-hidden {
+    .ui-layer.ui-hidden .gesture-guide,
+    .ui-layer.ui-hidden .top-actions,
+    .ui-layer.ui-hidden .bottom-bar,
+    .ui-layer.ui-hidden .webcam-pip {
       opacity: 0;
-    }
-
-    .ui-layer.ui-hidden * {
       pointer-events: none !important;
     }
 
-    /* Top Title */
+    /* Luminous Calligraphic Signature (Bottom-Left, Reference Photo Style) */
     .title-wrap {
       position: absolute;
-      top: 22px;
-      left: 50%;
-      transform: translateX(-50%);
-      text-align: center;
-      width: min(92vw, 720px);
+      left: 38px;
+      bottom: 48px;
+      text-align: left;
+      pointer-events: none;
+      z-index: 12;
     }
 
-    .title-wrap h1 {
-      font-family: "Cinzel", serif;
-      font-size: clamp(28px, 4.6vw, 54px);
-      font-weight: 600;
-      letter-spacing: 0.14em;
-      background: linear-gradient(180deg, #ffffff 0%, var(--cream) 45%, var(--gold) 100%);
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
-      filter: drop-shadow(0 0 18px var(--glow));
-      line-height: 1.15;
+    .script-title {
+      font-family: "Great Vibes", "Snell Roundhand", "Edwardian Script ITC", "Brush Script MT", "Apple Chancery", cursive;
+      font-size: clamp(46px, 5.4vw, 76px);
+      font-weight: 400;
+      font-style: normal;
+      line-height: 0.88;
+      letter-spacing: 0.015em;
+      color: #ffffff;
+      text-shadow:
+        0 0 10px rgba(255, 255, 255, 0.82),
+        0 0 24px var(--glow),
+        0 0 46px var(--glow);
+      animation: scriptShimmer 4.2s ease-in-out infinite alternate;
+    }
+
+    .script-line {
+      display: block;
+      white-space: nowrap;
+    }
+
+    .line-merry {
+      padding-left: 0;
+    }
+
+    .line-christmas {
+      padding-left: 0.54em;
+      margin-top: -0.05em;
+    }
+
+    @keyframes scriptShimmer {
+      0% {
+        text-shadow:
+          0 0 8px rgba(255, 255, 255, 0.72),
+          0 0 20px var(--glow),
+          0 0 38px var(--glow);
+      }
+      100% {
+        text-shadow:
+          0 0 13px rgba(255, 255, 255, 0.94),
+          0 0 30px var(--glow),
+          0 0 56px var(--glow);
+      }
     }
 
     .subtitle {
-      margin-top: 6px;
-      font-size: 12px;
-      letter-spacing: 0.18em;
-      color: rgba(252, 238, 167, 0.72);
+      margin-top: 14px;
+      font-size: 13px;
+      font-weight: 400;
+      letter-spacing: 0.14em;
+      color: rgba(255, 255, 255, 0.92);
+      text-shadow: 0 1px 10px rgba(0, 0, 0, 0.65);
+    }
+
+    .subtitle-sub {
+      margin-top: 4px;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      color: rgba(255, 255, 255, 0.56);
     }
 
     /* Top-right Quick Actions */
@@ -443,6 +490,16 @@
       padding-left: 3px;
     }
 
+    @media (max-width: 1120px) {
+      .title-wrap {
+        left: 24px;
+        bottom: 84px;
+      }
+      .script-title {
+        font-size: clamp(40px, 5vw, 58px);
+      }
+    }
+
     @media (max-width: 768px) {
       .gesture-guide {
         display: none;
@@ -463,7 +520,19 @@
         bottom: auto;
       }
       .title-wrap {
-        top: 14px;
+        top: 18px;
+        left: 20px;
+        bottom: auto;
+      }
+      .script-title {
+        font-size: clamp(36px, 9.5vw, 48px);
+      }
+      .subtitle {
+        margin-top: 8px;
+        font-size: 11.5px;
+      }
+      .subtitle-sub {
+        display: none;
       }
     }
   </style>
@@ -497,16 +566,20 @@
 
   <!-- Floating Luxury HUD -->
   <div class="ui-layer" id="ui-layer">
-    <!-- Top Title -->
+    <!-- Bottom-Left Calligraphic Signature -->
     <div class="title-wrap">
-      <h1>MERRY CHRISTMAS</h1>
-      <div class="subtitle">GRAND LUXURY GESTURE TREE · 隔空手势相册</div>
+      <h1 class="script-title" aria-label="Merry Christmas">
+        <span class="script-line line-merry">Merry</span>
+        <span class="script-line line-christmas">Christmas</span>
+      </h1>
+      <div class="subtitle">把今年的照片和祝愿，挂在光里</div>
+      <div class="subtitle-sub">拖拽旋转视角，或开启摄像头隔空手势互动</div>
     </div>
 
     <!-- Left Gesture Cheat Sheet -->
     <div class="gesture-guide">
       <div class="guide-title">
-        <span>HAND GESTURES</span>
+        <span>✦ CHRISTMAS 2026</span>
         <span id="photo-count">4 张照片</span>
       </div>
       <div>✊ <b>握拳</b>：粒子螺旋聚合成圣诞树</div>
