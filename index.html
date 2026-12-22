@@ -113,7 +113,10 @@
     .ui-layer.ui-hidden .gesture-guide,
     .ui-layer.ui-hidden .top-actions,
     .ui-layer.ui-hidden .bottom-bar,
-    .ui-layer.ui-hidden .webcam-pip {
+    .ui-layer.ui-hidden .webcam-pip,
+    .ui-layer.intro-playing .gesture-guide,
+    .ui-layer.intro-playing .top-actions,
+    .ui-layer.intro-playing .bottom-bar {
       opacity: 0;
       pointer-events: none !important;
     }
@@ -136,11 +139,22 @@
       line-height: 0.88;
       letter-spacing: 0.015em;
       color: #ffffff;
+      padding: 0.06em 0.18em 0.06em 0.14em;
+      margin: -0.06em -0.18em -0.06em -0.14em;
+      clip-path: inset(0 0 0 0);
+      opacity: 1;
+      transition: clip-path 1.55s cubic-bezier(0.22, 0.68, 0.25, 1), opacity 0.65s ease;
       text-shadow:
         0 0 10px rgba(255, 255, 255, 0.82),
         0 0 24px var(--glow),
         0 0 46px var(--glow);
       animation: scriptShimmer 4.2s ease-in-out infinite alternate;
+    }
+
+    .title-wrap.intro-hidden .script-title {
+      clip-path: inset(0 100% 0 0);
+      opacity: 0;
+      transition: none;
     }
 
     .script-line {
@@ -179,6 +193,7 @@
       letter-spacing: 0.14em;
       color: rgba(255, 255, 255, 0.92);
       text-shadow: 0 1px 10px rgba(0, 0, 0, 0.65);
+      transition: opacity 0.95s ease 0.4s, transform 0.95s ease 0.4s;
     }
 
     .subtitle-sub {
@@ -186,6 +201,14 @@
       font-size: 11px;
       letter-spacing: 0.08em;
       color: rgba(255, 255, 255, 0.56);
+      transition: opacity 0.95s ease 0.6s, transform 0.95s ease 0.6s;
+    }
+
+    .title-wrap.intro-hidden .subtitle,
+    .title-wrap.intro-hidden .subtitle-sub {
+      opacity: 0;
+      transform: translateY(10px);
+      transition: none;
     }
 
     /* Top-right Quick Actions */
@@ -567,7 +590,7 @@
   <!-- Floating Luxury HUD -->
   <div class="ui-layer" id="ui-layer">
     <!-- Bottom-Left Calligraphic Signature -->
-    <div class="title-wrap">
+    <div class="title-wrap intro-hidden" id="title-wrap">
       <h1 class="script-title" aria-label="Merry Christmas">
         <span class="script-line line-merry">Merry</span>
         <span class="script-line line-christmas">Christmas</span>
@@ -612,7 +635,7 @@
         <button class="theme-dot" data-theme="4" title="极光紫罗兰" style="background: linear-gradient(135deg, #e9d5ff, #9333ea);"></button>
         <span class="theme-label" id="theme-label">黑金奢华</span>
       </div>
-      <div class="hint-small">拖入照片可挂树 · 按 C 换色 · 按 H 隐藏界面录屏</div>
+      <div class="hint-small">拖入照片可挂树 · 按 C 换色 · 按 R 重播开场 · 按 H 录屏</div>
     </div>
 
     <!-- Bottom Mode Controls (Mouse / Keyboard fallback) -->
@@ -624,6 +647,7 @@
         <button class="lux-btn" data-mode="FOCUS">🤏 聚焦照片 (3)</button>
         <button class="lux-btn" id="next-photo-btn">⏭ 下一张 (Space)</button>
         <button class="lux-btn" id="delete-photo-btn" style="display: none;">🗑️ 删这张</button>
+        <button class="lux-btn" id="replay-intro-btn" title="快捷键 R">🎬 重播开场</button>
       </div>
     </div>
 
@@ -804,13 +828,19 @@
       lastGesture: 'NONE',
       pendingGesture: 'NONE',
       pendingFrames: 0,
-      uiHidden: false
+      uiHidden: false,
+      introActive: true,
+      introTime: 0,
+      introBurstFired: false,
+      introTitleRevealed: false,
+      introHudRevealed: false
     };
 
     /* DOM Elements */
     const container = document.getElementById('canvas-container');
     const loaderEl = document.getElementById('loader');
     const uiLayer = document.getElementById('ui-layer');
+    const titleWrapEl = document.getElementById('title-wrap');
     const photoInput = document.getElementById('photo-input');
     const clearPhotosBtn = document.getElementById('clear-photos-btn');
     const photoCountEl = document.getElementById('photo-count');
@@ -822,6 +852,7 @@
     const musicBtn = document.getElementById('music-btn');
     const nextPhotoBtn = document.getElementById('next-photo-btn');
     const deletePhotoBtn = document.getElementById('delete-photo-btn');
+    const replayIntroBtn = document.getElementById('replay-intro-btn');
     const modeBtns = document.querySelectorAll('[data-mode]');
     const statusDot = document.getElementById('status-dot');
     const statusText = document.getElementById('status-text');
@@ -1115,10 +1146,11 @@
           (Math.random() - 0.5) * 0.8
         );
         this.phase = Math.random() * Math.PI * 2;
+        this.heightPct = Math.max(0, Math.min(1, (this.treePos.y + CONFIG.TREE_HEIGHT * 0.5) / CONFIG.TREE_HEIGHT));
 
-        // Start in scatter state so page opens with a cinematic converge animation
-        this.mesh.position.copy(this.scatterPos);
-        this.mesh.scale.setScalar(this.baseScale);
+        // Start collapsed at base vortex when opening animation runs
+        this.mesh.position.set(0, -CONFIG.TREE_HEIGHT * 0.5, 0);
+        this.mesh.scale.setScalar(0.001);
         mainGroup.add(this.mesh);
       }
 
@@ -1320,6 +1352,9 @@
         starMat.emissive.setHex(t.mat.star[1]);
       }
 
+      if (introCometTailMat) introCometTailMat.color.setHex(t.mat.brightGoldLight[1]);
+      if (introBurstMat) introBurstMat.color.setHex(t.mat.star[1]);
+
       // 4. Recolor all 2,400 stardust particles
       if (dustPoints) {
         const colorAttr = dustPoints.geometry.getAttribute('color');
@@ -1342,6 +1377,133 @@
       if (!silent) {
         showToast(`🎨 已切换配色：${t.name}`, 1600);
       }
+    }
+
+    /* 4C-2. Cinematic Opening Effects (Rising Spiral Comet + Apex Star Sparkle Burst) */
+    const COMET_TAIL_COUNT = 90;
+    const BURST_COUNT = 140;
+    let introCometHead = null;
+    let introCometTail = null;
+    let introCometTailMat = null;
+    let introBurstPoints = null;
+    let introBurstMat = null;
+    const introBurstVels = [];
+    let introBurstLife = 0;
+
+    function buildIntroEffects() {
+      const glowTex = createGlowDotTexture();
+
+      // Glowing rising comet head
+      const headGeo = new THREE.SphereGeometry(0.42, 16, 16);
+      introCometHead = new THREE.Mesh(headGeo, MATERIALS.brightGoldLight);
+      introCometHead.visible = false;
+      mainGroup.add(introCometHead);
+
+      // Comet glowing stardust tail
+      const tailPos = new Float32Array(COMET_TAIL_COUNT * 3);
+      const tailGeo = new THREE.BufferGeometry();
+      tailGeo.setAttribute('position', new THREE.BufferAttribute(tailPos, 3));
+      introCometTailMat = new THREE.PointsMaterial({
+        size: 0.95,
+        map: glowTex,
+        color: THEMES[STATE.themeIndex].mat.brightGoldLight[1],
+        transparent: true,
+        opacity: 0.92,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+      introCometTail = new THREE.Points(tailGeo, introCometTailMat);
+      introCometTail.visible = false;
+      mainGroup.add(introCometTail);
+
+      // Apex Star Ignition 140-Particle Sparkle Burst
+      const burstPos = new Float32Array(BURST_COUNT * 3);
+      const burstGeo = new THREE.BufferGeometry();
+      burstGeo.setAttribute('position', new THREE.BufferAttribute(burstPos, 3));
+      introBurstMat = new THREE.PointsMaterial({
+        size: 1.05,
+        map: glowTex,
+        color: THEMES[STATE.themeIndex].mat.star[1],
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+      introBurstPoints = new THREE.Points(burstGeo, introBurstMat);
+      introBurstPoints.visible = false;
+      mainGroup.add(introBurstPoints);
+    }
+
+    function triggerApexBurst() {
+      if (!introBurstPoints) return;
+      const topY = CONFIG.TREE_HEIGHT * 0.5 + 1.9;
+      const posAttr = introBurstPoints.geometry.getAttribute('position');
+      introBurstVels.length = 0;
+      for (let i = 0; i < BURST_COUNT; i++) {
+        posAttr.setXYZ(i, 0, topY, 0);
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.acos(2 * Math.random() - 1);
+        const spd = 4.2 + Math.random() * 10.5;
+        introBurstVels.push(new THREE.Vector3(
+          Math.sin(phi) * Math.cos(theta) * spd,
+          Math.cos(phi) * spd + 1.8,
+          Math.sin(phi) * Math.sin(theta) * spd
+        ));
+      }
+      posAttr.needsUpdate = true;
+      introBurstLife = 1.0;
+      introBurstPoints.visible = true;
+      introBurstMat.opacity = 1.0;
+    }
+
+    function startIntroAnimation(isReplay = false) {
+      STATE.mode = 'TREE';
+      STATE.focusedPhoto = null;
+      photoCaptionEl.classList.remove('visible');
+      deletePhotoBtn.style.display = 'none';
+      modeBtns.forEach((btn) => btn.classList.toggle('active', btn.dataset.mode === 'TREE'));
+
+      STATE.introActive = true;
+      STATE.introTime = 0;
+      STATE.introBurstFired = false;
+      STATE.introTitleRevealed = false;
+      STATE.introHudRevealed = false;
+      introBurstLife = 0;
+
+      // Reset camera & root spin for grand cinematic swoop
+      camera.position.set(0, 13.5, 70);
+      STATE.cameraZ = CONFIG.CAMERA_Z;
+      STATE.targetRotX = 0.08;
+      STATE.targetRotY = 0;
+      mainGroup.rotation.set(0.24, -Math.PI * 2.1, 0);
+
+      // Hide HUD controls & reset brush reveal for Merry Christmas
+      uiLayer.classList.add('intro-playing');
+      titleWrapEl.classList.add('intro-hidden');
+
+      // Collapse all ornaments, photos & star to the base vortex
+      const baseY = -CONFIG.TREE_HEIGHT * 0.5;
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        p.mesh.position.set(0, baseY, 0);
+        p.mesh.scale.setScalar(0.001);
+      }
+
+      if (dustPoints) dustPoints.material.opacity = 0.08;
+      if (introBurstPoints) introBurstPoints.visible = false;
+      if (isReplay) showToast('🎬 正在重播星光开场动画', 1500);
+    }
+
+    function finishIntro() {
+      if (!STATE.introActive) return;
+      STATE.introActive = false;
+      if (introCometHead) introCometHead.visible = false;
+      if (introCometTail) introCometTail.visible = false;
+      if (dustPoints) dustPoints.material.opacity = 0.82;
+      titleWrapEl.classList.remove('intro-hidden');
+      uiLayer.classList.remove('intro-playing');
+      STATE.targetRotY = mainGroup.rotation.y;
+      STATE.targetRotX = 0.08;
     }
 
     // 4D. Add a Gold-Framed Polaroid Photo to the Tree
@@ -1883,6 +2045,7 @@
       prevY = e.clientY;
       dragDist += Math.hypot(dx, dy);
 
+      if (STATE.introActive && dragDist > 12) finishIntro();
       STATE.targetRotY += dx * 0.008;
       STATE.targetRotX = THREE.MathUtils.clamp(STATE.targetRotX + dy * 0.005, -0.55, 0.65);
     });
@@ -1892,7 +2055,7 @@
       isDragging = false;
 
       // Short click: raycast to inspect a clicked photo directly
-      if (dragDist < 6) {
+      if (dragDist < 6 && !STATE.introActive) {
         pointerNdc.x = (e.clientX / window.innerWidth) * 2 - 1;
         pointerNdc.y = -(e.clientY / window.innerHeight) * 2 + 1;
         raycaster.setFromCamera(pointerNdc, camera);
@@ -1914,11 +2077,13 @@
     });
 
     container.addEventListener('wheel', (e) => {
+      if (STATE.introActive) finishIntro();
       STATE.cameraZ = THREE.MathUtils.clamp(STATE.cameraZ + e.deltaY * 0.02, 26, 68);
     }, { passive: true });
 
     clearPhotosBtn.addEventListener('click', clearCustomPhotos);
     deletePhotoBtn.addEventListener('click', deleteFocusedPhoto);
+    replayIntroBtn.addEventListener('click', () => startIntroAnimation(true));
 
     cameraBtn.addEventListener('click', toggleCameraGesture);
 
@@ -1933,10 +2098,14 @@
     });
 
     modeBtns.forEach((btn) => {
-      btn.addEventListener('click', () => setMode(btn.dataset.mode));
+      btn.addEventListener('click', () => {
+        finishIntro();
+        setMode(btn.dataset.mode);
+      });
     });
 
     nextPhotoBtn.addEventListener('click', () => {
+      finishIntro();
       setMode('FOCUS', pickNextPhoto());
     });
 
@@ -1947,14 +2116,20 @@
         if (STATE.uiHidden) showToast('已隐藏界面 · 再按 H 恢复', 1800);
       } else if (e.key === 'c' || e.key === 'C') {
         applyTheme(STATE.themeIndex + 1);
+      } else if (e.key === 'r' || e.key === 'R') {
+        startIntroAnimation(true);
       } else if (e.key === '1') {
+        finishIntro();
         setMode('TREE');
       } else if (e.key === '2') {
+        finishIntro();
         setMode('SCATTER');
       } else if (e.key === '3') {
+        finishIntro();
         setMode('FOCUS');
       } else if (e.code === 'Space') {
         e.preventDefault();
+        finishIntro();
         setMode('FOCUS', pickNextPhoto());
       }
     });
@@ -2041,6 +2216,11 @@
     const tmpInvGroupQuat = new THREE.Quaternion();
     const tmpScaleVec = new THREE.Vector3();
 
+    function smoothstep(e0, e1, x) {
+      const k = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
+      return k * k * (3 - 2 * k);
+    }
+
     function animate() {
       requestAnimationFrame(animate);
       const dt = Math.min(0.05, clock.getDelta());
@@ -2049,8 +2229,152 @@
       // 1. Run MediaPipe CV inference
       processHandTracking(performance.now());
 
-      // 2. Smooth camera zoom & root rotation
+      // 1B. Update Apex Star Sparkle Burst (continues gracefully even after intro finishes)
+      if (introBurstLife > 0 && introBurstPoints) {
+        introBurstLife = Math.max(0, introBurstLife - dt * 0.62);
+        if (introBurstLife <= 0) {
+          introBurstPoints.visible = false;
+        } else {
+          const posAttr = introBurstPoints.geometry.getAttribute('position');
+          for (let i = 0; i < BURST_COUNT; i++) {
+            const v = introBurstVels[i];
+            v.y -= 5.8 * dt;
+            v.multiplyScalar(0.985);
+            posAttr.setXYZ(
+              i,
+              posAttr.getX(i) + v.x * dt,
+              posAttr.getY(i) + v.y * dt,
+              posAttr.getZ(i) + v.z * dt
+            );
+          }
+          posAttr.needsUpdate = true;
+          introBurstMat.opacity = introBurstLife;
+        }
+      }
+
+      // 2. Cinematic 5.5-Second Opening Choreography
+      if (STATE.introActive) {
+        STATE.introTime += dt;
+        const it = STATE.introTime;
+
+        // Camera swoops gracefully from high/distant (0, 13.5, 70) -> hero showcase (0, 1.5, cameraZ)
+        const camProg = smoothstep(0.0, 3.8, it);
+        const camEase = 1 - Math.pow(1 - camProg, 3);
+        camera.position.y = THREE.MathUtils.lerp(13.5, 1.5, camEase);
+        camera.position.z = THREE.MathUtils.lerp(70, STATE.cameraZ, camEase);
+        camera.lookAt(0, 1.5, 0);
+
+        // Grand slow spiral spin of the entire tree during reveal
+        const spinEase = 1 - Math.pow(1 - smoothstep(0.0, 4.4, it), 3);
+        mainGroup.rotation.y = THREE.MathUtils.lerp(-Math.PI * 2.1, 0.25, spinEase);
+        mainGroup.rotation.x = THREE.MathUtils.lerp(0.24, 0.08, spinEase);
+
+        // Rising golden spiral comet (0.2s -> 3.25s)
+        const cometP = smoothstep(0.2, 3.25, it);
+        const showComet = it >= 0.2 && it < 3.35;
+        if (introCometHead && introCometTail) {
+          introCometHead.visible = showComet;
+          introCometTail.visible = showComet;
+          if (showComet) {
+            const tailAttr = introCometTail.geometry.getAttribute('position');
+            for (let k = 0; k < COMET_TAIL_COUNT; k++) {
+              const u = Math.max(0, cometP - (k / COMET_TAIL_COUNT) * 0.22);
+              const ang = u * Math.PI * 11.0;
+              const rad = (CONFIG.TREE_RADIUS * 1.12) * Math.pow(1 - u, 0.88) + 0.35;
+              const y = -CONFIG.TREE_HEIGHT * 0.5 + u * (CONFIG.TREE_HEIGHT + 1.9);
+              const jitter = (k / COMET_TAIL_COUNT) * 0.35;
+              const cx = Math.cos(ang) * rad + Math.sin(k * 7.3) * jitter;
+              const cy = y + Math.cos(k * 5.1) * jitter;
+              const cz = Math.sin(ang) * rad + Math.cos(k * 3.7) * jitter;
+              if (k === 0) introCometHead.position.set(cx, cy, cz);
+              tailAttr.setXYZ(k, cx, cy, cz);
+            }
+            tailAttr.needsUpdate = true;
+            introCometTailMat.opacity = 0.92 * (1 - smoothstep(3.05, 3.35, it));
+          }
+        }
+
+        // Bottom-to-top spiral bloom of all 1,450 ornaments, 7 cards & apex star
+        const baseY = -CONFIG.TREE_HEIGHT * 0.5;
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          const m = p.mesh;
+
+          if (p.type === 'STAR') {
+            // Elastic star crown ignition at t = 3.22s
+            const sp = smoothstep(3.22, 4.15, it);
+            const overshoot = sp > 0 && sp < 1 ? (1 + Math.sin(sp * Math.PI) * 0.42) : 1;
+            m.position.copy(p.treePos);
+            m.scale.setScalar(Math.max(0.001, p.baseScale * sp * overshoot));
+            m.rotation.y = elapsed * 1.4;
+          } else {
+            // Wave climbs bottom (heightPct=0) -> top (heightPct=1) synced with comet
+            const startT = 0.22 + p.heightPct * 2.65;
+            const lp = smoothstep(startT, startT + 0.95, it);
+            if (lp <= 0.001) {
+              m.scale.setScalar(0.001);
+              m.position.set(0, baseY, 0);
+            } else {
+              const ease = 1 - Math.pow(1 - lp, 3);
+              const swirl = (1 - ease) * 2.8;
+              const cs = Math.cos(swirl);
+              const sn = Math.sin(swirl);
+              const tx = p.treePos.x;
+              const tz = p.treePos.z;
+              m.position.set(
+                (tx * cs - tz * sn) * ease,
+                THREE.MathUtils.lerp(baseY, p.treePos.y, ease),
+                (tx * sn + tz * cs) * ease
+              );
+              const pop = lp < 0.85 ? (1 + Math.sin(lp * Math.PI) * 0.16) : 1;
+              m.scale.setScalar(Math.max(0.001, p.baseScale * ease * pop));
+              if (p.type === 'PHOTO') {
+                m.quaternion.copy(p.treeQuat);
+              }
+            }
+          }
+        }
+
+        // Fire apex star burst right when comet touches tree peak
+        if (it >= 3.22 && !STATE.introBurstFired) {
+          STATE.introBurstFired = true;
+          triggerApexBurst();
+        }
+
+        // Reveal calligraphic Merry Christmas brush-write at t = 3.75s
+        if (it >= 3.75 && !STATE.introTitleRevealed) {
+          STATE.introTitleRevealed = true;
+          titleWrapEl.classList.remove('intro-hidden');
+        }
+
+        // Fade in HUD controls softly at t = 4.35s
+        if (it >= 4.35 && !STATE.introHudRevealed) {
+          STATE.introHudRevealed = true;
+          uiLayer.classList.remove('intro-playing');
+        }
+
+        // Ambient stardust swells in smoothly
+        if (dustPoints) {
+          dustPoints.material.opacity = THREE.MathUtils.lerp(0.08, 0.82, smoothstep(1.2, 4.2, it));
+          dustPoints.rotation.y = elapsed * 0.045;
+        }
+
+        // Core light warm flash at apex ignition
+        const flash = Math.exp(-Math.pow((it - 3.28) * 3.8, 2)) * 85;
+        coreLight.intensity = 18 + smoothstep(0.5, 3.4, it) * 18 + flash;
+
+        if (it >= 5.35) {
+          finishIntro();
+        }
+
+        composer.render();
+        return;
+      }
+
+      // 3. Normal Interactive Mode: Smooth camera zoom & root rotation
+      camera.position.y += (1.5 - camera.position.y) * Math.min(1, dt * 4);
       camera.position.z += (STATE.cameraZ - camera.position.z) * Math.min(1, dt * 5);
+      camera.lookAt(0, 1.5, 0);
 
       if (!isDragging && !STATE.handDetected && STATE.mode !== 'FOCUS') {
         STATE.targetRotY += dt * (STATE.mode === 'TREE' ? 0.28 : 0.14);
@@ -2072,7 +2396,7 @@
       const posLerp = Math.min(1, dt * 4.2);
       const scaleLerp = Math.min(1, dt * 5.0);
 
-      // 3. Update every particle & photo smoothly
+      // 4. Update every particle & photo smoothly
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
         const m = p.mesh;
@@ -2131,7 +2455,7 @@
         }
       }
 
-      // 4. Gently swirl stardust & breathe central golden glow
+      // 5. Gently swirl stardust & breathe central golden glow
       if (dustPoints) {
         dustPoints.rotation.y = elapsed * 0.035;
         dustPoints.rotation.x = Math.sin(elapsed * 0.15) * 0.06;
@@ -2157,11 +2481,13 @@
     buildTreeOrnaments();
     buildTopperStar();
     buildStardust();
+    buildIntroEffects();
     buildDefaultCards();
+    startIntroAnimation(false);
     animate();
 
-    // Fade out intro loader cleanly
-    setTimeout(() => loaderEl.classList.add('fade-out'), 650);
+    // Fade out intro loader quickly so user sees the entire 5.5s opening animation
+    setTimeout(() => loaderEl.classList.add('fade-out'), 350);
   </script>
 </body>
 </html>
