@@ -14,8 +14,10 @@
       --gold: #d4af37;
       --cream: #fceea7;
       --bg: #020308;
+      --sky-bg: radial-gradient(circle at 50% 42%, #0c1324 0%, #04060d 58%, #010205 100%);
       --glass: rgba(12, 14, 22, 0.56);
       --glass-border: rgba(212, 175, 55, 0.38);
+      --glow: rgba(212, 175, 55, 0.45);
     }
 
     * {
@@ -28,11 +30,12 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: radial-gradient(circle at 50% 42%, #0c1324 0%, #04060d 58%, #010205 100%);
+      background: var(--sky-bg);
       color: var(--cream);
       font-family: "Times New Roman", "Noto Serif SC", Georgia, serif;
       user-select: none;
       -webkit-user-select: none;
+      transition: background 0.6s ease;
     }
 
     #canvas-container {
@@ -76,7 +79,7 @@
       border: 1.5px solid rgba(212, 175, 55, 0.18);
       border-top-color: var(--gold);
       animation: spin 1.05s linear infinite;
-      box-shadow: 0 0 22px rgba(212, 175, 55, 0.28);
+      box-shadow: 0 0 22px var(--glow);
     }
 
     .loader-text {
@@ -123,11 +126,11 @@
       font-size: clamp(28px, 4.6vw, 54px);
       font-weight: 600;
       letter-spacing: 0.14em;
-      background: linear-gradient(180deg, #ffffff 0%, #fceea7 45%, #d4af37 100%);
+      background: linear-gradient(180deg, #ffffff 0%, var(--cream) 45%, var(--gold) 100%);
       -webkit-background-clip: text;
       background-clip: text;
       color: transparent;
-      filter: drop-shadow(0 0 18px rgba(212, 175, 55, 0.45));
+      filter: drop-shadow(0 0 18px var(--glow));
       line-height: 1.15;
     }
 
@@ -398,14 +401,59 @@
       transform: translateX(-50%) translateY(0);
     }
 
+    /* Theme Color Swatch Bar */
+    .theme-palette {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      pointer-events: auto;
+    }
+
+    .theme-dot {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      cursor: pointer;
+      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+      padding: 0;
+    }
+
+    .theme-dot:hover {
+      transform: scale(1.18);
+      border-color: #ffffff;
+    }
+
+    .theme-dot.active {
+      transform: scale(1.22);
+      border-color: #ffffff;
+      box-shadow: 0 0 12px var(--glow);
+    }
+
+    .theme-label {
+      font-size: 11.5px;
+      color: var(--cream);
+      letter-spacing: 0.06em;
+      padding-left: 3px;
+    }
+
     @media (max-width: 768px) {
       .gesture-guide {
         display: none;
       }
       .top-actions {
         top: auto;
-        bottom: 78px;
+        bottom: 84px;
         right: 12px;
+      }
+      .hint-small {
+        display: none;
       }
       .webcam-pip {
         width: 112px;
@@ -478,10 +526,19 @@
           🖼️ 上传照片
           <input id="photo-input" type="file" accept="image/*" multiple hidden />
         </label>
+        <button class="lux-btn" id="theme-btn" title="快捷键 C">🎨 一键换色</button>
         <button class="lux-btn" id="camera-btn">📷 开启手势</button>
         <button class="lux-btn" id="music-btn">🎵 音乐: 关</button>
       </div>
-      <div class="hint-small">支持多选或直接拖入图片 · 按 H 键隐藏界面录屏</div>
+      <div class="theme-palette" id="theme-palette" aria-label="主题配色">
+        <button class="theme-dot active" data-theme="0" title="黑金奢华" style="background: linear-gradient(135deg, #fceea7, #d4af37);"></button>
+        <button class="theme-dot" data-theme="1" title="樱花粉钻" style="background: linear-gradient(135deg, #ffe4f1, #f472b6);"></button>
+        <button class="theme-dot" data-theme="2" title="冰雪极光" style="background: linear-gradient(135deg, #e0f2fe, #38bdf8);"></button>
+        <button class="theme-dot" data-theme="3" title="经典圣诞" style="background: linear-gradient(135deg, #4ade80, #dc2626);"></button>
+        <button class="theme-dot" data-theme="4" title="极光紫罗兰" style="background: linear-gradient(135deg, #e9d5ff, #9333ea);"></button>
+        <span class="theme-label" id="theme-label">黑金奢华</span>
+      </div>
+      <div class="hint-small">拖入照片可挂树 · 按 C 换色 · 按 H 隐藏界面录屏</div>
     </div>
 
     <!-- Bottom Mode Controls (Mouse / Keyboard fallback) -->
@@ -535,8 +592,132 @@
       WASM_URL: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm'
     };
 
+    const THEMES = [
+      {
+        id: 'gold',
+        name: '黑金奢华',
+        css: {
+          gold: '#d4af37',
+          cream: '#fceea7',
+          border: 'rgba(212, 175, 55, 0.38)',
+          glow: 'rgba(212, 175, 55, 0.45)',
+          sky: 'radial-gradient(circle at 50% 42%, #0c1324 0%, #04060d 58%, #010205 100%)'
+        },
+        fog: 0x03050c,
+        lights: { core: 0xffa94d, warm: 0xffd782, rim: 0x6bb7ff },
+        mat: {
+          champagneGold: [0xd9b24c, 0x3b2805],
+          brightGoldLight: [0xfff3c4, 0xffd166],
+          emeraldPine: 0x0e5c3a,
+          deepForest: 0x093a25,
+          rubyGlass: [0xb8182e, 0x3d050c],
+          pearlWhite: 0xf7f2e8,
+          goldFrame: [0xd4af37, 0x2b1d04],
+          star: [0xfff5cc, 0xffcf56]
+        },
+        dust: [0xfceea7, 0xd4af37, 0xffffff]
+      },
+      {
+        id: 'sakura',
+        name: '樱花粉钻',
+        css: {
+          gold: '#f472b6',
+          cream: '#ffe4f1',
+          border: 'rgba(244, 114, 182, 0.42)',
+          glow: 'rgba(244, 114, 182, 0.50)',
+          sky: 'radial-gradient(circle at 50% 42%, #240c1f 0%, #0f040d 58%, #040105 100%)'
+        },
+        fog: 0x0b030a,
+        lights: { core: 0xf472b6, warm: 0xfbcfe8, rim: 0xc084fc },
+        mat: {
+          champagneGold: [0xf9a8d4, 0x4a1030],
+          brightGoldLight: [0xfff0f7, 0xf472b6],
+          emeraldPine: 0xbe185d,
+          deepForest: 0x831843,
+          rubyGlass: [0xfb7185, 0x4c0819],
+          pearlWhite: 0xfff5f8,
+          goldFrame: [0xf472b6, 0x3d0f26],
+          star: [0xffe4f2, 0xf9a8d4]
+        },
+        dust: [0xfbcfe8, 0xf472b6, 0xffffff]
+      },
+      {
+        id: 'ice',
+        name: '冰雪极光',
+        css: {
+          gold: '#38bdf8',
+          cream: '#e0f2fe',
+          border: 'rgba(56, 189, 248, 0.42)',
+          glow: 'rgba(56, 189, 248, 0.50)',
+          sky: 'radial-gradient(circle at 50% 42%, #081e36 0%, #030b18 58%, #010308 100%)'
+        },
+        fog: 0x020814,
+        lights: { core: 0x38bdf8, warm: 0xbae6fd, rim: 0xa5b4fc },
+        mat: {
+          champagneGold: [0xbae6fd, 0x0b3352],
+          brightGoldLight: [0xf0f9ff, 0x38bdf8],
+          emeraldPine: 0x0369a1,
+          deepForest: 0x0c4a6e,
+          rubyGlass: [0x818cf8, 0x1e1b4b],
+          pearlWhite: 0xf8fafc,
+          goldFrame: [0x7dd3fc, 0x0a2f4d],
+          star: [0xe0f2fe, 0x7dd3fc]
+        },
+        dust: [0xe0f2fe, 0x38bdf8, 0xffffff]
+      },
+      {
+        id: 'classic',
+        name: '经典圣诞',
+        css: {
+          gold: '#f59e0b',
+          cream: '#fef3c7',
+          border: 'rgba(245, 158, 11, 0.42)',
+          glow: 'rgba(34, 197, 94, 0.45)',
+          sky: 'radial-gradient(circle at 50% 42%, #092416 0%, #04100a 58%, #010503 100%)'
+        },
+        fog: 0x030d07,
+        lights: { core: 0xf59e0b, warm: 0xfde68a, rim: 0x4ade80 },
+        mat: {
+          champagneGold: [0xfbbf24, 0x452404],
+          brightGoldLight: [0xfef9c3, 0xfacc15],
+          emeraldPine: 0x16a34a,
+          deepForest: 0x14532d,
+          rubyGlass: [0xdc2626, 0x4c0707],
+          pearlWhite: 0xfefce8,
+          goldFrame: [0xf59e0b, 0x3a2004],
+          star: [0xfef08a, 0xfbbf24]
+        },
+        dust: [0xfef08a, 0x86efac, 0xffffff]
+      },
+      {
+        id: 'galaxy',
+        name: '极光紫罗兰',
+        css: {
+          gold: '#c084fc',
+          cream: '#f3e8ff',
+          border: 'rgba(192, 132, 252, 0.42)',
+          glow: 'rgba(168, 85, 247, 0.50)',
+          sky: 'radial-gradient(circle at 50% 42%, #1b0d33 0%, #090414 58%, #030108 100%)'
+        },
+        fog: 0x070312,
+        lights: { core: 0xa855f7, warm: 0xe9d5ff, rim: 0x2dd4bf },
+        mat: {
+          champagneGold: [0xd8b4fe, 0x3b0764],
+          brightGoldLight: [0xfaf5ff, 0xc084fc],
+          emeraldPine: 0x6d28d9,
+          deepForest: 0x3b0764,
+          rubyGlass: [0x2dd4bf, 0x0d4a44],
+          pearlWhite: 0xf5f3ff,
+          goldFrame: [0xc084fc, 0x2e1065],
+          star: [0xf3e8ff, 0xa855f7]
+        },
+        dust: [0xe9d5ff, 0x67e8f9, 0xffffff]
+      }
+    ];
+
     const STATE = {
       mode: 'TREE',            // 'TREE' | 'SCATTER' | 'FOCUS'
+      themeIndex: 0,
       focusedPhoto: null,      // ParticleItem of type 'PHOTO'
       photoCycleIndex: 0,
       hasCustomPhotos: false,
@@ -558,6 +739,9 @@
     const photoInput = document.getElementById('photo-input');
     const photoCountEl = document.getElementById('photo-count');
     const photoCaptionEl = document.getElementById('photo-caption');
+    const themeBtn = document.getElementById('theme-btn');
+    const themeDots = document.querySelectorAll('.theme-dot');
+    const themeLabelEl = document.getElementById('theme-label');
     const cameraBtn = document.getElementById('camera-btn');
     const musicBtn = document.getElementById('music-btn');
     const nextPhotoBtn = document.getElementById('next-photo-btn');
@@ -925,6 +1109,7 @@
 
     // 4B. Build Glowing 3D Bethlehem Star Topper
     let starParticle;
+    let starMat;
     function buildTopperStar() {
       const shape = new THREE.Shape();
       const outerR = 1.65;
@@ -948,7 +1133,7 @@
       });
       starGeo.center();
 
-      const starMat = new THREE.MeshStandardMaterial({
+      starMat = new THREE.MeshStandardMaterial({
         color: 0xfff5cc,
         metalness: 0.5,
         roughness: 0.12,
@@ -1014,6 +1199,67 @@
 
       dustPoints = new THREE.Points(geo, mat);
       scene.add(dustPoints);
+    }
+
+    function applyTheme(index, silent = false) {
+      const safeIdx = ((index % THEMES.length) + THEMES.length) % THEMES.length;
+      STATE.themeIndex = safeIdx;
+      const t = THEMES[safeIdx];
+
+      // 1. Update CSS custom properties & sky background
+      const rootStyle = document.documentElement.style;
+      rootStyle.setProperty('--gold', t.css.gold);
+      rootStyle.setProperty('--cream', t.css.cream);
+      rootStyle.setProperty('--glass-border', t.css.border);
+      rootStyle.setProperty('--glow', t.css.glow);
+      rootStyle.setProperty('--sky-bg', t.css.sky);
+
+      // 2. Update Three.js fog & cinematic studio lights
+      scene.fog.color.setHex(t.fog);
+      coreLight.color.setHex(t.lights.core);
+      warmSpot.color.setHex(t.lights.warm);
+      coolRim.color.setHex(t.lights.rim);
+
+      // 3. Update shared PBR materials (instant recolor across all 1,450+ 3D meshes)
+      MATERIALS.champagneGold.color.setHex(t.mat.champagneGold[0]);
+      MATERIALS.champagneGold.emissive.setHex(t.mat.champagneGold[1]);
+      MATERIALS.brightGoldLight.color.setHex(t.mat.brightGoldLight[0]);
+      MATERIALS.brightGoldLight.emissive.setHex(t.mat.brightGoldLight[1]);
+      MATERIALS.emeraldPine.color.setHex(t.mat.emeraldPine);
+      MATERIALS.deepForest.color.setHex(t.mat.deepForest);
+      MATERIALS.rubyGlass.color.setHex(t.mat.rubyGlass[0]);
+      MATERIALS.rubyGlass.emissive.setHex(t.mat.rubyGlass[1]);
+      MATERIALS.pearlWhite.color.setHex(t.mat.pearlWhite);
+      MATERIALS.goldFrame.color.setHex(t.mat.goldFrame[0]);
+      MATERIALS.goldFrame.emissive.setHex(t.mat.goldFrame[1]);
+
+      if (starMat) {
+        starMat.color.setHex(t.mat.star[0]);
+        starMat.emissive.setHex(t.mat.star[1]);
+      }
+
+      // 4. Recolor all 2,400 stardust particles
+      if (dustPoints) {
+        const colorAttr = dustPoints.geometry.getAttribute('color');
+        const c0 = new THREE.Color(t.dust[0]);
+        const c1 = new THREE.Color(t.dust[1]);
+        const c2 = new THREE.Color(t.dust[2]);
+        for (let i = 0; i < CONFIG.DUST_COUNT; i++) {
+          const pick = i % 3 === 0 ? c0 : (i % 3 === 1 ? c1 : c2);
+          colorAttr.setXYZ(i, pick.r, pick.g, pick.b);
+        }
+        colorAttr.needsUpdate = true;
+      }
+
+      // 5. Sync palette UI indicators
+      themeLabelEl.textContent = t.name;
+      themeDots.forEach((dot) => {
+        dot.classList.toggle('active', Number(dot.dataset.theme) === safeIdx);
+      });
+
+      if (!silent) {
+        showToast(`🎨 已切换配色：${t.name}`, 1600);
+      }
     }
 
     // 4D. Add a Gold-Framed Polaroid Photo to the Tree
@@ -1345,7 +1591,9 @@
       handCtx.clearRect(0, 0, w, h);
       if (!landmarks) return;
 
-      handCtx.strokeStyle = 'rgba(252, 238, 167, 0.85)';
+      const activeTheme = THEMES[STATE.themeIndex];
+      handCtx.strokeStyle = activeTheme.css.cream;
+      handCtx.globalAlpha = 0.85;
       handCtx.lineWidth = 2;
       handCtx.beginPath();
       for (const [s, e] of HAND_CONNECTIONS) {
@@ -1353,10 +1601,11 @@
         handCtx.lineTo(landmarks[e].x * w, landmarks[e].y * h);
       }
       handCtx.stroke();
+      handCtx.globalAlpha = 1;
 
       for (let i = 0; i < landmarks.length; i++) {
         const isTip = i === 4 || i === 8 || i === 12 || i === 16 || i === 20;
-        handCtx.fillStyle = (i === 4 || i === 8) ? '#ff595e' : (isTip ? '#fceea7' : '#d4af37');
+        handCtx.fillStyle = (i === 4 || i === 8) ? '#ff595e' : (isTip ? activeTheme.css.cream : activeTheme.css.gold);
         handCtx.beginPath();
         handCtx.arc(landmarks[i].x * w, landmarks[i].y * h, isTip ? 4 : 2.6, 0, Math.PI * 2);
         handCtx.fill();
@@ -1512,6 +1761,16 @@
 
     cameraBtn.addEventListener('click', toggleCameraGesture);
 
+    themeBtn.addEventListener('click', () => {
+      applyTheme(STATE.themeIndex + 1);
+    });
+
+    themeDots.forEach((dot) => {
+      dot.addEventListener('click', () => {
+        applyTheme(Number(dot.dataset.theme));
+      });
+    });
+
     modeBtns.forEach((btn) => {
       btn.addEventListener('click', () => setMode(btn.dataset.mode));
     });
@@ -1525,6 +1784,8 @@
         STATE.uiHidden = !STATE.uiHidden;
         uiLayer.classList.toggle('ui-hidden', STATE.uiHidden);
         if (STATE.uiHidden) showToast('已隐藏界面 · 再按 H 恢复', 1800);
+      } else if (e.key === 'c' || e.key === 'C') {
+        applyTheme(STATE.themeIndex + 1);
       } else if (e.key === '1') {
         setMode('TREE');
       } else if (e.key === '2') {
