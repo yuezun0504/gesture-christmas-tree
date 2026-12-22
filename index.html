@@ -580,7 +580,7 @@
     <div class="gesture-guide">
       <div class="guide-title">
         <span>✦ CHRISTMAS 2026</span>
-        <span id="photo-count">4 张照片</span>
+        <span id="photo-count">7 张默认贺卡</span>
       </div>
       <div>✊ <b>握拳</b>：粒子螺旋聚合成圣诞树</div>
       <div>🖐️ <b>张开手掌</b>：炸裂成星空照片墙</div>
@@ -950,7 +950,7 @@
       return new THREE.CanvasTexture(c);
     }
 
-    function createGreetingCardTexture(title, subtitle, palette) {
+    function createGreetingCardTexture(title, subtitle, palette, emblem = '✦', wishCn = '上传你的照片，定制专属记忆') {
       const c = document.createElement('canvas');
       c.width = 512;
       c.height = 600;
@@ -980,33 +980,38 @@
         g.fill();
       }
 
-      // Emblem star
+      // Emblem icon
       g.fillStyle = '#fceea7';
-      g.font = '48px serif';
+      g.font = '50px serif';
       g.textAlign = 'center';
-      g.fillText('✦', 256, 215);
+      g.fillText(emblem, 256, 205);
 
       // Title
       g.fillStyle = '#ffffff';
-      g.font = 'bold 42px Georgia, serif';
-      g.fillText(title, 256, 305);
+      g.font = 'bold 40px Georgia, serif';
+      g.fillText(title, 256, 292);
 
       // Divider
       g.strokeStyle = '#d4af37';
       g.lineWidth = 1.5;
       g.beginPath();
-      g.moveTo(156, 336);
-      g.lineTo(356, 336);
+      g.moveTo(156, 322);
+      g.lineTo(356, 322);
       g.stroke();
 
       // Subtitle
       g.fillStyle = '#fceea7';
-      g.font = '24px Georgia, serif';
-      g.fillText(subtitle, 256, 386);
+      g.font = '23px Georgia, serif';
+      g.fillText(subtitle, 256, 370);
 
-      g.fillStyle = 'rgba(255,255,255,0.55)';
-      g.font = '18px Georgia, serif';
-      g.fillText('上传你的照片，定制专属记忆', 256, 512);
+      // Warm Chinese wish line
+      g.fillStyle = 'rgba(255,255,255,0.88)';
+      g.font = '22px "Noto Serif SC", Georgia, serif';
+      g.fillText(wishCn, 256, 452);
+
+      g.fillStyle = 'rgba(255,255,255,0.45)';
+      g.font = '15px Georgia, serif';
+      g.fillText('✦ 2026 CHRISTMAS EDITION ✦', 256, 522);
 
       const tex = new THREE.CanvasTexture(c);
       tex.colorSpace = THREE.SRGBColorSpace;
@@ -1515,14 +1520,17 @@
 
     function buildDefaultCards() {
       const cards = [
-        { title: 'JOYEUX NOËL', sub: 'Winter Magic · 2026', pal: ['#122b23', '#071411'] },
-        { title: 'MERRY CHRISTMAS', sub: 'May All Wishes Come True', pal: ['#3b121c', '#140609'] },
-        { title: 'WINTER MEMORIES', sub: 'Pinch To Reveal Photos', pal: ['#101e3b', '#050914'] },
-        { title: 'STARLIGHT EVE', sub: 'Shine Bright Together', pal: ['#2e240f', '#0d0903'] }
+        { title: 'JOYEUX NOËL', sub: 'Winter Magic · 2026', pal: ['#122b23', '#071411'], emblem: '✦', wish: '愿冬日所有的温柔，都如约而至' },
+        { title: 'MERRY CHRISTMAS', sub: 'May All Wishes Come True', pal: ['#3b121c', '#140609'], emblem: '★', wish: '平安喜乐，万事胜意' },
+        { title: 'WINTER MEMORIES', sub: 'Pinch To Reveal Photos', pal: ['#101e3b', '#050914'], emblem: '❄', wish: '把今年的好运与思念，挂在光里' },
+        { title: 'STARLIGHT EVE', sub: 'Shine Bright Together', pal: ['#2e240f', '#0d0903'], emblem: '✧', wish: '星河滚烫，岁岁常欢愉' },
+        { title: 'SILENT NIGHT', sub: 'Peace & Warmth Forever', pal: ['#28143d', '#0d0517'], emblem: '☾', wish: '平安夜安康，所求皆如愿' },
+        { title: 'MAKE A WISH', sub: 'Under The Falling Snow', pal: ['#42152d', '#16060f'], emblem: '♡', wish: '雪落成诗，喜乐常伴左右' },
+        { title: 'HAPPY NEW YEAR', sub: 'Hello Bright 2027', pal: ['#0f333b', '#041217'], emblem: '❖', wish: '辞暮尔尔，烟火年年' }
       ];
       cards.forEach((c) => {
-        const tex = createGreetingCardTexture(c.title, c.sub, c.pal);
-        addPhotoToScene(tex, `${c.title} · ${c.sub}`, false);
+        const tex = createGreetingCardTexture(c.title, c.sub, c.pal, c.emblem, c.wish);
+        addPhotoToScene(tex, `${c.title} · ${c.wish}`, false);
       });
     }
 
